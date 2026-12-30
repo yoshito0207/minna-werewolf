@@ -67,7 +67,7 @@ function nextNightRole(){
  speak(`${role}の時間です。`);
  $('voiceToggle').onclick=()=>{voiceEnabled=!voiceEnabled;$('voiceToggle').textContent=`🔊 音声読み上げ：${voiceEnabled?'ON':'OFF'}`;if(!voiceEnabled&&'speechSynthesis'in window)speechSynthesis.cancel();else speak(`${role}の時間です。`)};
  if(available){$('wake').onclick=()=>actionForm(role,holders);$('skip').onclick=()=>finishAction(role,null)}
- else {const waitMs=30000+Math.floor(Math.random()*10001);timer=setTimeout(()=>{nightAt++;nextNightRole()},waitMs)}
+ else {const waitMs=10000+Math.floor(Math.random()*20001);timer=setTimeout(()=>{nightAt++;nextNightRole()},waitMs)}
 }
 function actionForm(role,holders){
 let targetable=living().filter(p=>role!=='人狼'||!['人狼','大狼','潜伏狼'].includes(p.role));
