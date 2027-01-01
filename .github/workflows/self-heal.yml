@@ -1,0 +1,77 @@
+name: Self-heal failed Pages deploys
+
+on:
+  workflow_run:
+    workflows: ["Deploy site to GitHub Pages"]
+    types: [completed]
+
+permissions:
+  actions: write
+  issues: write
+  contents: read
+
+concurrency:
+  group: self-heal-pages
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retry failed deployment once
+        if: ${{ github.event.workflow_run.run_attempt == 1 }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run rerun "${{ github.event.workflow_run.id }}" --repo "${{ github.repository }}" --failed
+
+      - name: Create or update a repair issue
+        if: ${{ github.event.workflow_run.run_attempt > 1 }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+
+          existing=$(gh issue list \
+            --repo "${{ github.repository }}" \
+            --state open \
+            --search '"[CI] Deploy site failed" in:title' \
+            --json number \
+            --jq '.[0].number // empty')
+
+          body=$(cat <<EOF
+          GitHub Pages のデプロイが再実行でも失敗しました。
+
+          - Run: ${RUN_URL}
+          - Run ID: ${RUN_ID}
+          - Branch: ${BRANCH}
+          - Commit: ${HEAD_SHA}
+
+          失敗ログを確認し、原因を修正してください。
+          修正はテスト済みのブランチとPull Requestとして提出してください。
+          関係ない変更や、原因に対する根拠のない修正は避けてください。
+          EOF
+          )
+
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" \
+              --repo "${{ github.repository }}" \
+              --body "$body"
+            gh issue edit "$existing" \
+              --repo "${{ github.repository }}" \
+              --add-assignee "copilot-swe-agent[bot]" || true
+          else
+            issue=$(gh issue create \
+              --repo "${{ github.repository }}" \
+              --title "[CI] Deploy site failed" \
+              --body "$body")
+            issue_number=$(printf '%s\n' "$issue" | sed 's#.*/##')
+            gh issue edit "$issue_number" \
+              --repo "${{ github.repository }}" \
+              --add-assignee "copilot-swe-agent[bot]" || true
+          fi
