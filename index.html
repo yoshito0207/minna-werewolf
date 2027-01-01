@@ -73,7 +73,7 @@ function nextNightRole(){
  speak(`${role}さんは起きてください。`);
  $('voiceToggle').onclick=()=>{voiceEnabled=!voiceEnabled;$('voiceToggle').textContent=`🔊 音声読み上げ：${voiceEnabled?'ON':'OFF'}`;if(!voiceEnabled&&'speechSynthesis'in window)speechSynthesis.cancel();else speak(`${role}さんは起きてください。`)};
  if(available){$('wake').onclick=()=>{if(role==='霊媒師'){let e=players[lastEjectedId];show(`<div class="center"><div class="eyebrow">SECRET RESULT</div><h1>霊媒結果</h1><p>${e.name} さんの陣営は</p><div class="rolecard"><h2>${team(e)}陣営</h2></div><p class="hint">霊媒師だけ確認してね。</p><button id="mediumDone">確認した</button></div>`);$('mediumDone').onclick=()=>{let s=5;show(`<div class="center"><h2>結果を確認してね</h2><div class="timer" id="timer">5</div><p class="hint">秒後に次の役職へ進むよ。</p></div>`);if(timer)clearInterval(timer);timer=setInterval(()=>{s--;$('timer').textContent=s;if(s<=0){clearInterval(timer);timer=null;showSleepTransition(role)}},1000)}}else actionForm(role,holders)};$('skip').onclick=()=>finishAction(role,null)}
- else {show(`<div class="night-banner"><div class="eyebrow">NIGHT ROLE</div><h1>${role}さんは起きてください</h1><p>該当する人がいないため、次の役職へ進みます。</p></div>`);speak(`${role}さんは起きてください。`);timer=setTimeout(()=>{timer=null;showSleepTransition(role)},2200)}
+ else {show(`<div class="night-banner"><div class="eyebrow">NIGHT ROLE</div><h1>${role}さんは起きてください</h1><p>該当する人がいないため、次の役職へ進みます。</p></div>`);speak(`${role}さんは起きてください。`);timer=setTimeout(()=>{timer=null;showSleepTransition(role)},13000)}
 }
 function showSleepTransition(role){
  if(timer){clearInterval(timer);clearTimeout(timer);timer=null}
@@ -134,7 +134,53 @@ function resolveNight(){
  if(checkWinner(null))return;
  show(`<div class="eyebrow">MORNING</div><h1>朝になりました</h1><p>${nightDeaths.length===0?'昨夜、襲撃されたプレイヤーはいませんでした。':`${nightDeaths.map(id=>players[id].name).join('、')} さんが脱落しました。`}</p><div class="notice">脱落者の役職は公開されません。生存者：${living().map(p=>p.name).join('、')}</div><button id="day">話し合い・投票へ</button>`);speak('朝になりました。皆さん、起きてください。');$('day').onclick=startVote
 }
-function startVote(){speak('会議の時間です。皆さん、話し合いを始めてください。');votes=[];let voters=living();let at=0;function turn(){if(at>=voters.length){countVotes();return}let p=voters[at];setPhase(`第${round}日目・投票`,`${at+1}/${voters.length}`);show(`<div class="eyebrow">SECRET VOTE</div><h1>${p.name} さんの投票</h1><p class="muted">追放したい人を1人選んでね。</p>${voters.filter(x=>x.id!==p.id).map(x=>`<label class="choice"><input type="radio" name="v" value="${x.id}"><span>${x.name}</span></label>`).join('')}<button id="vote">投票を決定</button>`);$('vote').onclick=()=>{let v=document.querySelector('input[name=v]:checked');if(!v){alert('投票先を選んでね');return}votes.push(+v.value);at++;let s=5;show(`<div class="center"><h2>投票を受け付けたよ</h2><p>次の人にスマホを渡してね。</p><div class="timer" id="timer">5</div></div>`);if(timer)clearInterval(timer);timer=setInterval(()=>{s--;$('timer').textContent=s;if(s<=0){clearInterval(timer);turn()}},1000)}}turn()}
+function startVote(){
+  speak('会議の時間です。皆さん、話し合いを始めてください。');
+  votes=[];
+  let voters=living();
+  let at=0;
+
+  function turn(){
+    if(at>=voters.length){
+      countVotes();
+      return;
+    }
+
+    let p=voters[at];
+    setPhase(`第${round}日目・投票`,`${at+1}/${voters.length}`);
+
+    show(`
+      <div class="eyebrow">SECRET VOTE</div>
+      <h1>${p.name} さんの投票</h1>
+      <p class="muted">追放したい人を1人選んでね。</p>
+      ${voters.filter(x=>x.id!==p.id).map(x=>`
+        <label class="choice">
+          <input type="radio" name="v" value="${x.id}">
+          <span>${x.name}</span>
+        </label>
+      `).join('')}
+      <button id="vote">投票を決定</button>
+    `);
+
+    $('vote').onclick=()=>{
+      let v=document.querySelector('input[name=v]:checked');
+
+      if(!v){
+        alert('投票先を選んでね');
+        return;
+      }
+
+      votes.push(+v.value);
+      at++;
+
+      if(timer)clearInterval(timer);
+
+      turn();
+    };
+  }
+
+  turn();
+} 
 function countVotes(){
 let c={};votes.forEach(v=>c[v]=(c[v]||0)+1);
 let sorted=Object.entries(c).sort((a,b)=>b[1]-a[1]);
